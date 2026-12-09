@@ -34,3 +34,52 @@ body{overflow-x:hidden} .site-header nav{min-width:0} .site-header nav a{white-s
 @media(max-width:700px){body{background-attachment:scroll}.site-header{padding:.65rem .8rem}.site-header nav{overflow-x:auto;flex-wrap:nowrap;gap:1rem;padding-bottom:.25rem;scrollbar-width:thin}.site-header nav a{padding:.55rem .1rem;flex-shrink:0}.site-header .brand{font-size:1rem}.cart-button{min-height:44px}.hero{padding-top:1.2rem}.hero-art img{max-width:150px}.realm-strip{font-size:.65rem}.card-grid{gap:.65rem}.card-body{padding:.7rem}.card-body .actions button{min-height:44px}.card-body h3{font-size:1rem}.game-card>img{height:clamp(130px,43vw,220px)}dialog{padding:1rem}.cart-row button{min-height:44px}.cart-summary .primary{width:100%}body[data-page=play] main{padding:.6rem .55rem 2rem}.arena-heading{margin:.25rem 0}.arena-heading h1{font-size:1.65rem;margin-bottom:.4rem}.arena-heading .eyebrow{font-size:.58rem;margin-bottom:.3rem}.arena-heading button{padding:.45rem .65rem;min-height:44px}.scoreboard{margin-bottom:.5rem;padding:.55rem;gap:.4rem}.health{font-size:.58rem;letter-spacing:.05em}.arena{padding:.5rem}.zone-label{font-size:.64rem;letter-spacing:.08em}.lanes:not(.hand-grid){gap:.25rem}.lane{min-height:92px}.lane .mini-art{height:42px}.lane strong{font-size:.63rem;line-height:1.1}.lane small,.lane .mini-stats{font-size:.52rem;line-height:1.15}.lane .cost-gem{display:none}.lane .empty-slot{font-size:.62rem}.lane.target{border-width:2px}.selection-hint{font-size:.75rem;min-height:0}#battle-log{padding:.45rem .2rem;min-height:2.2rem;font-size:.75rem}.battle-controls{display:grid;grid-template-columns:auto 1fr auto;gap:.4rem;padding:.45rem;margin:.5rem 0;position:static}.battle-controls .energy{grid-column:1/-1;display:flex;align-items:center;gap:.4rem;padding:.35rem .5rem}.battle-controls .energy #energy-orbs{margin:0 0 0 auto}.battle-controls>div:nth-child(2){display:flex;gap:.25rem}.battle-controls button{min-height:44px;padding:.35rem .5rem;font-size:.76rem}.hand-grid .mini-card{flex-basis:108px;min-height:144px}.hand-grid .mini-art{height:74px}.hand-grid .mini-card strong{font-size:.78rem}.hand-grid .mini-stats{font-size:.7rem}.hand-grid .mini-card small{font-size:.62rem}.history{margin-top:.5rem}.hero .actions a{min-height:44px}}
 @media(max-width:355px){.battle-controls{grid-template-columns:1fr 1fr}.battle-controls>div:nth-child(2){grid-column:1/-1}.battle-controls>div:nth-child(2) button{flex:1}.lane .mini-stats{font-size:.48rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.impact-text{display:none}}
+
+/* Arena layout polish: stable control groups, consistent card sizes and touch targets. */
+body[data-page=play] main{max-width:1680px;width:100%;padding:clamp(1rem,2.5vw,2.5rem) clamp(1rem,3vw,3rem) 2.5rem}
+body[data-page=play] .arena-heading h1{margin-bottom:.65rem}
+body[data-page=play] .arena{padding:clamp(.75rem,1.5vw,1.5rem)}
+body[data-page=play] .zone-label{font-size:.82rem;letter-spacing:.12em}
+body[data-page=play] .lane{height:clamp(148px,14vw,205px);min-height:0;gap:.35rem;justify-content:center}
+body[data-page=play] .lane .mini-art{height:auto;flex:1;min-height:0;max-height:130px}
+body[data-page=play] .lane .mini-art img{display:block}
+body[data-page=play] .lane strong{font-size:clamp(.8rem,1.1vw,1rem);line-height:1.2}
+body[data-page=play] .lane .empty-slot{font-size:.85rem;letter-spacing:.04em}
+body[data-page=play] .battle-controls{display:grid;grid-template-columns:minmax(125px,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(1rem,2vw,2rem);padding:.8rem 1rem;position:static}
+body[data-page=play] .energy{justify-self:start}
+body[data-page=play] .stance-controls,body[data-page=play] .turn-controls{display:flex;align-items:center;gap:12px;min-width:0}
+body[data-page=play] .turn-controls{justify-self:end}
+body[data-page=play] .battle-controls button{min-height:46px;padding:.7rem 1.1rem;font-size:.95rem;font-weight:650;white-space:nowrap}
+body[data-page=play] .stance-controls button{min-width:112px;border:1px solid #626071}
+body[data-page=play] #attack[aria-pressed=true]{border-color:#e7c581;background:#49352a;box-shadow:0 0 12px #e7c58125;color:#ffe5ac}
+body[data-page=play] #defense[aria-pressed=true]{border-color:#8fbce8;background:#20354c;box-shadow:0 0 12px #8fbce825;color:#d6edff}
+body[data-page=play] #end-turn{min-width:142px}
+body[data-page=play] .hand-grid{justify-content:flex-start;gap:1rem;padding:1rem .25rem;align-items:stretch}
+body[data-page=play] .hand-grid .mini-card{flex:0 0 calc((100% - 4rem)/5);min-width:125px;max-width:260px;min-height:205px;border-style:solid;border-width:1px;border-top-width:3px;justify-content:flex-start}
+body[data-page=play] .hand-grid .mini-art{height:clamp(105px,12vw,155px)}
+body[data-page=play] .hand-grid .mini-card strong{font-size:.95rem;line-height:1.25}
+body[data-page=play] .hand-grid .mini-stats{font-size:.8rem}
+body[data-page=play] .hand-grid .mini-card:disabled{opacity:.72;filter:saturate(.65)}
+body[data-page=play] .hand-grid .mini-card.selected{border-color:var(--gold);outline:1px solid var(--gold);outline-offset:2px}
+.touch-tip{display:none}
+@media(max-width:960px){body[data-page=play] .battle-controls{grid-template-columns:auto 1fr;gap:12px}body[data-page=play] .stance-controls{justify-self:end}body[data-page=play] .turn-controls{grid-column:1/-1;justify-self:stretch}body[data-page=play] .turn-controls #end-turn{flex:1}}
+@media(max-width:700px){
+ body[data-page=play] main{padding:.7rem .65rem 2rem}
+ body[data-page=play] .zone-label{font-size:.68rem;letter-spacing:.06em}
+ body[data-page=play] .arena{padding:.55rem}
+ body[data-page=play] .lane{height:105px;min-width:0;gap:.2rem;padding:.18rem}
+ body[data-page=play] .lane .mini-art{max-height:49px}
+ body[data-page=play] .lane strong{font-size:.65rem;line-height:1.1}
+ body[data-page=play] .lane .empty-slot{font-size:.65rem}
+ body[data-page=play] .lane .mini-stats{font-size:.55rem}
+ body[data-page=play] .battle-controls{grid-template-columns:1fr;gap:10px;padding:.6rem;position:static}
+ body[data-page=play] .battle-controls .energy{grid-column:1;justify-self:stretch}
+ body[data-page=play] .stance-controls,body[data-page=play] .turn-controls{grid-column:1;justify-self:stretch;gap:10px}
+ body[data-page=play] .stance-controls button,body[data-page=play] .turn-controls button{flex:1;min-width:0;min-height:46px;padding:.55rem .5rem;font-size:.86rem}
+ body[data-page=play] .turn-controls #end-turn{flex:1.7;min-width:0}
+ body[data-page=play] .hand-grid{gap:.65rem;padding:.8rem .25rem;scroll-snap-type:x proximity}
+ body[data-page=play] .hand-grid .mini-card{flex:0 0 125px;min-width:125px;min-height:160px}
+ body[data-page=play] .hand-grid .mini-art{height:87px}
+ body[data-page=play] .hand-grid .mini-card strong{font-size:.8rem}
+ .touch-tip{display:inline}
+}
