@@ -218,7 +218,19 @@ const cardsData = [
     const market=$('market-grid'), deck=$('deck-grid'), fav=$('favorite-grid'), cart=$('cart-list');
     if($('cart-count'))$('cart-count').textContent=read('usercards').length;
     if($('owned-count'))$('owned-count').textContent=owned();
-    if(market){const term=$('search').value.trim().toLowerCase(), type=$('category').value; const list=cardsData.filter(c=>(type==='all'||c.type===type)&&[c.name,c.power,c.type].some(s=>s.toLowerCase().includes(term))); market.innerHTML=list.map(c=>card(c,'<p class="price">'+c.price+' credits · '+(c.quantity?'Available':'Sold out')+'</p><div class="actions">'+(c.quantity?btn('cart',c.id,'Add to cart'):'')+btn('favorite',c.id,'Save')+'</div>')).join('')||'<p>No matching cards.</p>';}
+    if(market){
+      const term=$('search').value.trim().toLowerCase(),type=$('category').value,sort=$('sort-cards').value;
+      const list=cardsData.filter(c=>(type==='all'||c.type===type)&&[c.name,c.power,c.type].some(s=>s.toLowerCase().includes(term)));
+      if(sort==='atk')list.sort((a,b)=>b.ATK-a.ATK);if(sort==='def')list.sort((a,b)=>b.DEF-a.DEF);if(sort==='price')list.sort((a,b)=>a.price-b.price);
+      const inCart=read('usercards'),saved=read('userFavouriteCards');
+      $('market-count').textContent=list.length+' / '+cardsData.length+' champions';
+      market.innerHTML=list.map(c=>{
+        const added=inCart.some(x=>same(x.id,c.id)),favorite=saved.some(x=>same(x.id,c.id));
+        const cartButton=c.quantity?'<button type="button" class="market-buy" data-action="cart" data-id="'+c.id+'" '+(added?'disabled':'')+'>'+(added?'✓ In cart':'Add to cart')+'</button>':'<button type="button" class="market-buy" disabled>Sold out</button>';
+        const saveButton='<button type="button" class="market-save" data-action="'+(favorite?'unfavorite':'favorite')+'" data-id="'+c.id+'" aria-pressed="'+favorite+'" aria-label="'+(favorite?'Remove from saved':'Save')+' '+esc(c.name)+'">'+(favorite?'♥ Saved':'♡ Save')+'</button>';
+        return card(c,'<div class="market-price"><strong>'+c.price+' <small>credits</small></strong><span class="stock '+(c.quantity?'available':'sold-out')+'">'+(c.quantity?'Available':'Sold out')+'</span></div><div class="actions">'+cartButton+saveButton+'</div>');
+      }).join('')||'<div class="market-empty"><h2>No champions found</h2><p>Try a different name, power or rarity.</p></div>';
+    }
     if(deck)deck.innerHTML=read('myDeck').filter(canonical).map(c=>card({...canonical(c),quantity:c.quantity},'<p>Owned: '+esc(c.quantity||1)+'</p>')).join('')||'<p>Your collection is empty. <a href="market.html">Explore the market</a>.</p>';
     if(fav)fav.innerHTML=read('userFavouriteCards').filter(canonical).map(c=>card(canonical(c),'<div class="actions">'+btn('cart',c.id,'Add to cart')+btn('unfavorite',c.id,'Remove')+'</div>')).join('')||'<p>No saved cards yet.</p>';
     if(cart){const list=read('usercards').filter(canonical); cart.innerHTML=list.map(c=>{const x=canonical(c);return '<div class="cart-row"><strong>'+esc(x.name)+'</strong><span>'+x.price+' credits</span><input aria-label="Quantity for '+esc(x.name)+'" type="number" min="1" max="'+x.quantity+'" value="1" id="qty-'+x.id+'">'+btn('buy',x.id,'Collect')+btn('remove',x.id,'Remove')+'</div>';}).join('')||'<p>Your cart is empty.</p>'; if(list.length)cart.insertAdjacentHTML('beforeend','<div class="cart-summary"><strong id="cart-total"></strong><button class="primary" data-action="buy-all">Collect all</button></div>'); updateTotal();}
@@ -239,7 +251,7 @@ const cardsData = [
   function buy(id){collect([id]);}
   $('cart-list')?.addEventListener('input',updateTotal);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset; if(action==='cart')add('usercards',id);if(action==='favorite')add('userFavouriteCards',id);if(action==='unfavorite'||action==='remove'){const key=action==='remove'?'usercards':'userFavouriteCards';write(key,read(key).filter(x=>!same(x.id,id)));render();}if(action==='buy')buy(id);if(action==='buy-all')collect();if(action==='toggle-cart'){const d=$('cart-panel');if(d.open)d.close();else d.showModal();}if(action==='close-cart')$('cart-panel').close();});
-  $('search')?.addEventListener('input',render);$('category')?.addEventListener('change',render);
+  $('search')?.addEventListener('input',render);$('category')?.addEventListener('change',render);$('sort-cards')?.addEventListener('change',render);
   render();
   if(document.body.dataset.page==='play') initBattle();
   function initBattle(){
