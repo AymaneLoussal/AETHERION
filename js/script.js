@@ -221,31 +221,96 @@ const cardsData = [
     if(market){const term=$('search').value.trim().toLowerCase(), type=$('category').value; const list=cardsData.filter(c=>(type==='all'||c.type===type)&&[c.name,c.power,c.type].some(s=>s.toLowerCase().includes(term))); market.innerHTML=list.map(c=>card(c,'<p class="price">'+c.price+' credits · '+(c.quantity?'Available':'Sold out')+'</p><div class="actions">'+(c.quantity?btn('cart',c.id,'Add to cart'):'')+btn('favorite',c.id,'Save')+'</div>')).join('')||'<p>No matching cards.</p>';}
     if(deck)deck.innerHTML=read('myDeck').filter(canonical).map(c=>card({...canonical(c),quantity:c.quantity},'<p>Owned: '+esc(c.quantity||1)+'</p>')).join('')||'<p>Your collection is empty. <a href="market.html">Explore the market</a>.</p>';
     if(fav)fav.innerHTML=read('userFavouriteCards').filter(canonical).map(c=>card(canonical(c),'<div class="actions">'+btn('cart',c.id,'Add to cart')+btn('unfavorite',c.id,'Remove')+'</div>')).join('')||'<p>No saved cards yet.</p>';
-    if(cart){const list=read('usercards').filter(canonical); cart.innerHTML=list.map(c=>{const x=canonical(c);return '<div class="cart-row"><strong>'+esc(x.name)+'</strong><span>'+x.price+' credits</span><input aria-label="Quantity for '+esc(x.name)+'" type="number" min="1" max="'+x.quantity+'" value="1" id="qty-'+x.id+'">'+btn('buy',x.id,'Collect')+btn('remove',x.id,'Remove')+'</div>';}).join('')||'<p>Your cart is empty.</p>';}
+    if(cart){const list=read('usercards').filter(canonical); cart.innerHTML=list.map(c=>{const x=canonical(c);return '<div class="cart-row"><strong>'+esc(x.name)+'</strong><span>'+x.price+' credits</span><input aria-label="Quantity for '+esc(x.name)+'" type="number" min="1" max="'+x.quantity+'" value="1" id="qty-'+x.id+'">'+btn('buy',x.id,'Collect')+btn('remove',x.id,'Remove')+'</div>';}).join('')||'<p>Your cart is empty.</p>'; if(list.length)cart.insertAdjacentHTML('beforeend','<div class="cart-summary"><strong id="cart-total"></strong><button class="primary" data-action="buy-all">Collect all</button></div>'); updateTotal();}
   }
-  function buy(id){const c=cardsData.find(x=>same(x.id,id)), list=read('usercards'); if(!c||!list.some(x=>same(x.id,id)))return; const qty=Number($('qty-'+id)?.value); if(!Number.isInteger(qty)||qty<1||qty>c.quantity)return notice('Enter a valid quantity.'); const deck=read('myDeck'); const existing=deck.find(x=>same(x.id,id)); if(existing)existing.quantity=(Number(existing.quantity)||1)+qty; else deck.push({...c,quantity:qty}); if(write('myDeck',deck)){write('usercards',list.filter(x=>!same(x.id,id)));notice('Collected '+qty+' × '+c.name+' for '+qty*c.price+' credits (simulated).');render();}}
-  document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset; if(action==='cart')add('usercards',id);if(action==='favorite')add('userFavouriteCards',id);if(action==='unfavorite'||action==='remove'){const key=action==='remove'?'usercards':'userFavouriteCards';write(key,read(key).filter(x=>!same(x.id,id)));render();}if(action==='buy')buy(id);if(action==='toggle-cart'){const d=$('cart-panel');if(d.open)d.close();else d.showModal();}if(action==='close-cart')$('cart-panel').close();});
+  function cartSelection(ids){
+    return read('usercards').filter(x=>!ids||ids.some(id=>same(id,x.id))).map(x=>({card:canonical(x),qty:Number($('qty-'+x.id)?.value)}));
+  }
+  function validSelection(items){return items.length>0&&items.every(({card,qty})=>card&&Number.isInteger(qty)&&qty>=1&&qty<=card.quantity);}
+  function updateTotal(){const el=$('cart-total');if(!el)return;const items=cartSelection();el.textContent=validSelection(items)?items.reduce((n,x)=>n+x.qty*x.card.price,0)+' credits total':'Check quantities';}
+  function collect(ids){
+    const items=cartSelection(ids); if(!validSelection(items))return notice('Check every selected quantity before collecting.');
+    const deck=read('myDeck'), oldCart=read('usercards'), previous=JSON.stringify(deck);
+    for(const {card,qty} of items){const existing=deck.find(x=>same(x.id,card.id));if(existing)existing.quantity=(Number(existing.quantity)||1)+qty;else deck.push({...card,quantity:qty});}
+    if(!write('myDeck',deck))return;
+    if(!write('usercards',oldCart.filter(x=>!items.some(y=>same(y.card.id,x.id))))){try{localStorage.setItem('myDeck',previous);}catch{}return;}
+    notice('Collected '+items.reduce((n,x)=>n+x.qty,0)+' cards · '+items.reduce((n,x)=>n+x.qty*x.card.price,0)+' simulated credits');render();
+  }
+  function buy(id){collect([id]);}
+  $('cart-list')?.addEventListener('input',updateTotal);
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset; if(action==='cart')add('usercards',id);if(action==='favorite')add('userFavouriteCards',id);if(action==='unfavorite'||action==='remove'){const key=action==='remove'?'usercards':'userFavouriteCards';write(key,read(key).filter(x=>!same(x.id,id)));render();}if(action==='buy')buy(id);if(action==='buy-all')collect();if(action==='toggle-cart'){const d=$('cart-panel');if(d.open)d.close();else d.showModal();}if(action==='close-cart')$('cart-panel').close();});
   $('search')?.addEventListener('input',render);$('category')?.addEventListener('change',render);
   render();
   if(document.body.dataset.page==='play') initBattle();
   function initBattle(){
-    const limit=5, stateKey='aetherion.match.v2';
+    const limit=5, stateKey='aetherion.match.v3';
     const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
     const starter=cardsData.filter(c=>c.type==='Common'||c.type==='Rare');
-    let s=null, selected=null, mode='attack';
-    function start(){const collection=read('myDeck').flatMap(c=>{const x=canonical(c);return x?Array.from({length:Math.min(5,Math.max(1,Math.floor(Number(c.quantity)||1)))},()=>x):[];});const pool=collection.length>=limit?collection:starter;const hand=shuffle(pool).slice(0,limit);const eligible=cardsData.filter(c=>c.quantity>0&&c.ATK<=Math.max(...hand.map(x=>x.ATK)));const enemy=shuffle(eligible.length>=limit?eligible:Array.from({length:limit},(_,i)=>eligible[i%eligible.length]||starter[i])).slice(0,limit);s={hand,enemy,player:Array(limit).fill(null),opponent:Array(limit).fill(null),score:[0,0],round:0,placed:false,finished:false,log:collection.length>=limit?'Battle started with your collection.':'Practice battle with a loaned starter deck.'};selected=null;persist();paint();}
+    const cost=c=>({Common:1,Rare:2,Epic:3,Legendary:4,Mythic:5}[c.type]||1);
+    const power=(c,mode)=>Math.round((mode==='defense'?c.DEF*1.65:c.ATK)/100);
+    const maxEnergy=round=>Math.min(5,2+round);
+    let s=null,selected=null,mode='attack',busy=false, timer=null;
+    const empty=()=>Array(limit).fill(null);
+    function start(){
+      clearTimeout(timer);busy=false;selected=null;mode='attack';
+      const collection=read('myDeck').flatMap(c=>{const x=canonical(c);return x?Array.from({length:Math.min(10,Math.max(1,Math.floor(Number(c.quantity)||1)))},()=>x):[];});
+      const practice=collection.length<5;const pool=practice?starter:collection;
+      const hand=shuffle(pool).slice(0,10);
+      const average=hand.reduce((n,c)=>n+cost(c),0)/hand.length;
+      const candidates=cardsData.filter(c=>c.quantity>0&&cost(c)<=Math.min(5,Math.ceil(average)+1));
+      const enemy=shuffle(candidates).slice(0,10);
+      s={hand,enemy,player:empty(),opponent:empty(),hp:[100,100],score:[0,0],round:0,energy:2,placed:false,finished:false,log:[practice?'Practice duel · loaned starter cards.':'Ranked-style duel · your collection is safe.'],last:[]};
+      persist();paint();
+    }
     function persist(){try{localStorage.setItem(stateKey,JSON.stringify(s));}catch{notice('Match cannot be saved on this device.');}}
-    try{const saved=JSON.parse(localStorage.getItem(stateKey));if(saved&&Array.isArray(saved.hand)&&Array.isArray(saved.enemy)&&saved.player?.length===limit&&saved.opponent?.length===limit&&saved.score?.length===2&&Number.isInteger(saved.round)&&saved.round>=0&&saved.round<=limit)s=saved;}catch{}
-    function compact(c){return c?'<span class="mini-art">'+picture(c)+'</span><strong>'+esc(c.name)+'</strong><small>'+esc(c.mode||c.type)+' · ATK '+esc(c.ATK)+' / DEF '+esc(c.DEF)+'</small>':'<span class="empty-slot">Empty lane</span>';}
-    function paint(){ $('round').textContent=s.finished?'Match complete':'Round '+Math.min(limit,s.round+1)+' / '+limit;$('score').textContent=s.score[0]+' : '+s.score[1];$('battle-log').textContent=s.log;$('hand').innerHTML=s.hand.map((c,i)=>'<button class="mini-card '+(selected===i?'selected':'')+'" data-hand="'+i+'" draggable="'+(!s.placed&&!s.finished)+'" '+(s.placed||s.finished?'disabled':'')+'>'+compact(c)+'</button>').join('')||'<p>Hand empty</p>';$('opponent').innerHTML=s.opponent.map(c=>'<div class="lane">'+compact(c)+'</div>').join('');$('player').innerHTML=s.player.map((c,i)=>'<button class="lane" data-lane="'+i+'" '+(s.placed||s.finished||c?'disabled':'')+' aria-label="Deploy to lane '+(i+1)+'">'+compact(c)+'</button>').join('');$('end-turn').disabled=s.finished||!s.placed;$('attack').setAttribute('aria-pressed',String(mode==='attack'));$('defense').setAttribute('aria-pressed',String(mode==='defense'));}
-    function place(i){if(s.finished||s.placed||selected===null||!s.hand[selected]||s.player[i]||i<0||i>=limit)return;s.player[i]={...s.hand.splice(selected,1)[0],mode};selected=null;s.placed=true;s.log='Card deployed. End your turn to resolve combat.';persist();paint();}
-    function end(){if(s.finished||!s.placed)return;const c=s.enemy.shift();if(c){const free=s.opponent.map((x,i)=>x?null:i).filter(i=>i!==null);const contested=free.filter(i=>s.player[i]);const lane=contested[0]??free[0];if(lane!==undefined)s.opponent[lane]={...c,mode:c.ATK>=c.DEF?'attack':'defense'};}const log=[];for(let i=0;i<limit;i++){const p=s.player[i],o=s.opponent[i];if(!p||!o)continue;const a=Number(p[p.mode==='defense'?'DEF':'ATK']),b=Number(o[o.mode==='defense'?'DEF':'ATK']);if(a>b){s.score[0]++;s.opponent[i]=null;log.push(p.name+' wins lane '+(i+1));}else if(a<b){s.score[1]++;s.player[i]=null;log.push(o.name+' wins lane '+(i+1));}else{s.player[i]=s.opponent[i]=null;log.push('Lane '+(i+1)+' draws');}}s.round++;s.placed=false;s.finished=s.round>=limit||s.hand.length===0||s.player.every(Boolean);s.log=s.finished?(s.score[0]>s.score[1]?'Victory!':s.score[0]<s.score[1]?'Defeat.':'Draw.')+' '+log.join(' · '):log.join(' · ')||'No opposing cards in the same lane.';persist();paint();}
-    $('hand').addEventListener('click',e=>{const b=e.target.closest('[data-hand]');if(b&&!s.placed&&!s.finished){selected=Number(b.dataset.hand);paint();}});
-    $('hand').addEventListener('dragstart',e=>{const b=e.target.closest('[data-hand]');if(b&&!s.placed&&!s.finished){selected=Number(b.dataset.hand);e.dataTransfer.setData('text/plain',String(selected));}});
+    try{const v=JSON.parse(localStorage.getItem(stateKey));if(v&&Array.isArray(v.hand)&&Array.isArray(v.enemy)&&v.player?.length===limit&&v.opponent?.length===limit&&v.hp?.length===2&&v.score?.length===2&&Array.isArray(v.log)&&Number.isInteger(v.round)&&v.round>=0&&v.round<=limit&&Number.isFinite(v.energy))s=v;}catch{}
+    function compact(c){return c?'<span class="mini-art">'+picture(c)+'</span><strong>'+esc(c.name)+'</strong><small>'+esc(c.mode||c.type)+' · '+cost(c)+' energy</small><span class="mini-stats">⚔ '+power(c,'attack')+' · ◈ '+power(c,'defense')+'</span>':'<span class="empty-slot">Empty lane</span>';}
+    function paint(){
+      $('round').textContent=s.finished?'Match complete':'Round '+Math.min(limit,s.round+1)+' / '+limit;
+      $('score').textContent=s.hp[0]+' : '+s.hp[1];$('hp-you').value=s.hp[0];$('hp-rival').value=s.hp[1];$('energy').textContent=s.energy+' / '+maxEnergy(s.round);
+      $('battle-log').textContent=s.log[0];$('battle-history').innerHTML=s.log.slice(1,7).map(x=>'<li>'+esc(x)+'</li>').join('');
+      $('hand').innerHTML=s.hand.map((c,i)=>'<button class="mini-card '+(selected===i?'selected':'')+'" data-hand="'+i+'" draggable="'+(!busy&&!s.placed&&!s.finished&&cost(c)<=s.energy)+'" '+(busy||s.placed||s.finished||cost(c)>s.energy?'disabled':'')+' aria-pressed="'+(selected===i)+'">'+compact(c)+'</button>').join('')||'<p>Hand empty</p>';
+      $('opponent').innerHTML=s.opponent.map((c,i)=>'<div class="lane '+(s.last?.includes(i)?'clash':'')+'">'+compact(c)+'</div>').join('');
+      $('player').innerHTML=s.player.map((c,i)=>'<button class="lane '+(s.last?.includes(i)?'clash':'')+' '+(!c&&selected!==null&&!busy&&!s.placed?'target':'')+'" data-lane="'+i+'" '+(busy||s.placed||s.finished||c?'disabled':'')+' aria-label="Deploy to lane '+(i+1)+'">'+compact(c)+'</button>').join('');
+      $('end-turn').disabled=busy||s.finished;$('end-turn').textContent=busy?'Resolving…':s.placed?'Resolve turn':'Pass turn';
+      $('attack').setAttribute('aria-pressed',String(mode==='attack'));$('defense').setAttribute('aria-pressed',String(mode==='defense'));
+      $('attack').disabled=$('defense').disabled=busy||s.placed||s.finished;$('new-match').disabled=busy;
+      $('arena-result').textContent=s.finished?(s.hp[0]>s.hp[1]?'VICTORY':s.hp[0]<s.hp[1]?'DEFEAT':'DRAW'):'';
+      $('arena-result').classList.toggle('visible',s.finished);
+    }
+    function addLog(message){s.log.unshift(message);s.log=s.log.slice(0,12);}
+    function place(i){
+      const c=s.hand[selected];if(busy||s.finished||s.placed||selected===null||!c||cost(c)>s.energy||s.player[i]||i<0||i>=limit)return;
+      s.energy-=cost(c);s.player[i]={...s.hand.splice(selected,1)[0],mode};selected=null;s.placed=true;s.last=[];
+      addLog('Champion deployed. Resolve your turn when ready.');persist();paint();$('player').children[i].classList.add('summon');
+    }
+    function rivalMove(){
+      const free=s.opponent.map((c,i)=>c?null:i).filter(i=>i!==null), budget=maxEnergy(s.round);
+      const options=[];for(const i of free)for(let j=0;j<s.enemy.length;j++){const c=s.enemy[j];if(cost(c)>budget)continue;for(const stance of ['attack','defense']){const p=s.player[i],value=power(c,stance),op=p?power(p,p.mode):0;const utility=p?(value>op?25: value===op?8:-10)+Math.min(12,Math.abs(value-op)/5):stance==='attack'?value/6:1;options.push({i,j,stance,utility:utility-cost(c)*.5+Math.random()*3});}}
+      options.sort((a,b)=>b.utility-a.utility);const best=options[0];if(!best)return;
+      s.opponent[best.i]={...s.enemy.splice(best.j,1)[0],mode:best.stance};
+    }
+    function resolve(){
+      const logs=[];s.last=[];
+      for(let i=0;i<limit;i++){
+        const p=s.player[i],o=s.opponent[i];if(!p&&!o)continue;
+        if(p&&o){s.last.push(i);const a=power(p,p.mode),b=power(o,o.mode);
+          if(a===b){s.player[i]=s.opponent[i]=null;logs.push('Lane '+(i+1)+': clash tied.');}
+          else{const winner=a>b?p:o,side=a>b?0:1,damage=winner.mode==='attack'?Math.max(3,Math.ceil(Math.abs(a-b)/4)):0;s.hp[1-side]=Math.max(0,s.hp[1-side]-damage);s.score[side]++;if(side===0)s.opponent[i]=null;else s.player[i]=null;logs.push(winner.name+' wins lane '+(i+1)+(damage?' · '+damage+' damage':' · guarded'));}}
+        else{const c=p||o;if(c.mode==='attack'){const damage=Math.max(3,Math.ceil(power(c,'attack')/6));const target=p?1:0;s.hp[target]=Math.max(0,s.hp[target]-damage);logs.push(c.name+' strikes for '+damage);}}
+      }
+      s.round++;s.placed=false;s.energy=maxEnergy(s.round);s.finished=s.round>=limit||s.hp.some(h=>h===0);busy=false;selected=null;
+      for(const log of logs.reverse())addLog(log);
+      addLog(s.finished?(s.hp[0]>s.hp[1]?'Victory!':s.hp[0]<s.hp[1]?'Defeat.':'Draw.')+' Final health '+s.hp.join(' – '):'Round '+(s.round+1)+' · Energy restored.');persist();paint();
+    }
+    function end(){if(busy||s.finished)return;busy=true;selected=null;s.last=[];rivalMove();addLog('Rival responds…');paint();$('arena').classList.add('resolving');timer=setTimeout(()=>{$('arena').classList.remove('resolving');resolve();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:650);}
+    $('hand').addEventListener('click',e=>{const b=e.target.closest('[data-hand]');if(b&&!b.disabled&&!busy){selected=Number(b.dataset.hand);paint();}});
+    $('hand').addEventListener('dragstart',e=>{const b=e.target.closest('[data-hand]');if(b&&!b.disabled&&!busy){selected=Number(b.dataset.hand);e.dataTransfer.setData('text/plain',String(selected));}else e.preventDefault();});
     $('player').addEventListener('click',e=>{const b=e.target.closest('[data-lane]');if(b)place(Number(b.dataset.lane));});
     $('player').addEventListener('dragover',e=>{if(e.target.closest('[data-lane]'))e.preventDefault();});
     $('player').addEventListener('drop',e=>{const b=e.target.closest('[data-lane]');if(b){e.preventDefault();place(Number(b.dataset.lane));}});
-    $('attack').addEventListener('click',()=>{mode='attack';paint();});$('defense').addEventListener('click',()=>{mode='defense';paint();});$('end-turn').addEventListener('click',end);$('new-match').addEventListener('click',()=>{if(s.finished||confirm('Start a new match? Current battle progress will be lost.'))start();});
+    $('attack').addEventListener('click',()=>{mode='attack';paint();});$('defense').addEventListener('click',()=>{mode='defense';paint();});$('end-turn').addEventListener('click',end);
+    $('new-match').addEventListener('click',()=>{if(!busy&&(s.finished||confirm('Start a new match? Current battle progress will be lost.')))start();});
     if(s)paint();else start();
   }
 })();
