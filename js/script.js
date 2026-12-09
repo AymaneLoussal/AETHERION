@@ -208,7 +208,7 @@ const cardsData = [
   const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const same = (a,b) => String(a)===String(b);
   const canonical = c => cardsData.find(x=>same(x.id,c.id));
-  const picture = c => '<img src="'+esc(c.image)+'" alt="'+esc(c.name)+'" loading="lazy" onerror="this.onerror=null;this.src=\'image/monster-card.jpeg\'">';
+  const picture = (c, immediate=false) => '<img src="'+esc(c.image)+'" alt="'+esc(c.name)+'" loading="'+(immediate?'eager':'lazy')+'" decoding="async" fetchpriority="'+(immediate?'auto':'low')+'" class="champion-image" onerror="this.onerror=null;this.src=\'image/monster-card.jpeg\'">';
   const rarityCost=c=>({Common:1,Rare:2,Epic:3,Legendary:4,Mythic:5}[c.type]||1);
   const card = (c,actions='') => '<article class="game-card rarity-'+esc(c.type||'Common')+'"><button type="button" class="card-art" data-action="preview" data-id="'+esc(c.id)+'" aria-label="Inspect '+esc(c.name)+'">'+picture(c)+'<span class="card-energy" title="Energy cost">✦ '+rarityCost(c)+'</span><span class="inspect-label">Inspect champion ↗</span></button><div class="card-body"><small class="rarity-name">'+esc(c.type)+' · '+esc(c.power)+'</small><h3>'+esc(c.name)+'</h3><div class="stats"><span>⚔ ATK <b>'+esc(c.ATK)+'</b></span><span>◈ DEF <b>'+esc(c.DEF)+'</b></span></div>'+actions+'</div></article>';
   let previewId=null;
@@ -216,7 +216,7 @@ const cardsData = [
     if(previewId===null)return;
     const c=cardsData.find(x=>same(x.id,previewId)),target=$('preview-content');if(!c||!target)return;
     const fav=read('userFavouriteCards').some(x=>same(x.id,c.id)),cart=read('usercards').some(x=>same(x.id,c.id)),owned=read('myDeck').find(x=>same(x.id,c.id));
-    target.innerHTML='<div class="preview-layout rarity-'+esc(c.type)+'"><div class="preview-art">'+picture(c)+'</div><div class="preview-info"><p class="eyebrow rarity-name">'+esc(c.type)+' · '+esc(c.power)+'</p><h2 id="preview-title">'+esc(c.name)+'</h2><div class="preview-stats"><div><small>ATTACK</small><strong>'+c.ATK+'</strong></div><div><small>DEFENSE</small><strong>'+c.DEF+'</strong></div><div><small>ENERGY</small><strong>'+rarityCost(c)+'</strong></div></div><p>'+c.price+' simulated credits · '+(c.quantity?'Available':'Sold out')+'</p><p>Owned: '+(owned?Number(owned.quantity)||1:0)+'</p><div class="actions"><button class="primary" type="button" data-action="cart" data-id="'+c.id+'" '+(!c.quantity||cart?'disabled':'')+'>'+(cart?'✓ In cart':c.quantity?'Add to cart':'Sold out')+'</button><button class="market-save" type="button" data-action="'+(fav?'unfavorite':'favorite')+'" data-id="'+c.id+'" aria-pressed="'+fav+'">'+(fav?'♥ Favourited':'♡ Favourite')+'</button></div></div></div>';
+    target.innerHTML='<div class="preview-layout rarity-'+esc(c.type)+'"><div class="preview-art">'+picture(c,true)+'</div><div class="preview-info"><p class="eyebrow rarity-name">'+esc(c.type)+' · '+esc(c.power)+'</p><h2 id="preview-title">'+esc(c.name)+'</h2><div class="preview-stats"><div><small>ATTACK</small><strong>'+c.ATK+'</strong></div><div><small>DEFENSE</small><strong>'+c.DEF+'</strong></div><div><small>ENERGY</small><strong>'+rarityCost(c)+'</strong></div></div><p>'+c.price+' simulated credits · '+(c.quantity?'Available':'Sold out')+'</p><p>Owned: '+(owned?Number(owned.quantity)||1:0)+'</p><div class="actions"><button class="primary" type="button" data-action="cart" data-id="'+c.id+'" '+(!c.quantity||cart?'disabled':'')+'>'+(cart?'✓ In cart':c.quantity?'Add to cart':'Sold out')+'</button><button class="market-save" type="button" data-action="'+(fav?'unfavorite':'favorite')+'" data-id="'+c.id+'" aria-pressed="'+fav+'">'+(fav?'♥ Favourited':'♡ Favourite')+'</button></div></div></div>';
   }
   function openPreview(id){previewId=id;paintPreview();const dialog=$('champion-preview');if(dialog&&!dialog.open)dialog.showModal();}
   $('champion-preview')?.addEventListener('close',()=>{previewId=null;});
@@ -295,7 +295,7 @@ const cardsData = [
     }
     function persist(){try{localStorage.setItem(stateKey,JSON.stringify(s));}catch{notice('Match cannot be saved on this device.');}}
     try{const v=JSON.parse(localStorage.getItem(stateKey));if(v&&['hand','deck','enemy','enemyDeck','log','last','damage'].every(k=>Array.isArray(v[k]))&&v.player?.length===limit&&v.opponent?.length===limit&&v.hp?.length===2&&v.score?.length===2&&v.maxRounds===maxRounds&&Number.isInteger(v.round)&&v.round>=0&&v.round<=maxRounds&&Number.isFinite(v.energy))s=v;}catch{}
-    function compact(c){return c?'<span class="mini-art">'+picture(c)+'</span><strong>'+esc(c.name)+'</strong><small>'+esc(c.mode||c.type)+'</small><span class="mini-stats">⚔ '+power(c,'attack')+' · ◈ '+power(c,'defense')+'</span><span class="cost-gem">'+cost(c)+'</span>':'<span class="empty-slot">Empty</span>';}
+    function compact(c){return c?'<span class="mini-art">'+picture(c,true)+'</span><strong>'+esc(c.name)+'</strong><small>'+esc(c.mode||c.type)+'</small><span class="mini-stats">⚔ '+power(c,'attack')+' · ◈ '+power(c,'defense')+'</span><span class="cost-gem">'+cost(c)+'</span>':'<span class="empty-slot">Empty</span>';}
     function paint(){
       const previousScroll=$('hand').scrollLeft;
       $('round').textContent=s.finished?'Match complete':'Round '+Math.min(maxRounds,s.round+1)+' / '+maxRounds;
