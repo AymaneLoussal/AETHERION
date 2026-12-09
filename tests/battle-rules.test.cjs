@@ -1,0 +1,9 @@
+const test=require('node:test');const assert=require('node:assert/strict');const R=require('../js/battle-rules.js');
+const common={id:1,name:'Common',type:'Common',ATK:1000,DEF:600},mythic={id:2,name:'Mythic',type:'Mythic',ATK:8000,DEF:4200};
+const state=()=>({hand:[common,mythic],deck:[common],enemy:[],enemyDeck:[common],player:Array(5).fill(null),opponent:Array(5).fill(null),energy:2,hp:[100,100],score:[0,0],placed:false,finished:false,round:0,maxRounds:7});
+test('opening hand includes affordable card and respects five-card cap',()=>{const p=R.setup([mythic,mythic,mythic,mythic,mythic,common],()=>.99);assert.equal(p.hand.length,5);assert(p.hand.includes(common));assert.equal(p.deck.length,1);});
+test('deployment checks energy and rejects double placement',()=>{const s=state();assert.equal(R.deploy(s,1,0,'attack'),false);assert.equal(R.deploy(s,0,0,'attack'),true);assert.equal(s.energy,1);assert.equal(R.deploy(s,0,1,'attack'),false);});
+test('direct attack damages enemy and draws a card',()=>{const s=state();R.deploy(s,0,0,'attack');const r=R.resolve(s);assert.equal(s.hp[1],97);assert.equal(r.events[0].type,'strike');assert.equal(s.hand.length,2);assert.equal(s.energy,3);});
+test('equal attack removes both without damage',()=>{const s=state();s.player[0]={...common,mode:'attack'};s.opponent[0]={...common,mode:'attack'};R.resolve(s);assert.equal(s.player[0],null);assert.equal(s.opponent[0],null);assert.deepEqual(s.hp,[100,100]);});
+test('defense wins without direct damage',()=>{const s=state();s.player[0]={...mythic,mode:'defense'};s.opponent[0]={...common,mode:'attack'};const r=R.resolve(s);assert.equal(r.events[0].type,'guard');assert.deepEqual(s.hp,[100,100]);});
+test('final round stops drawing',()=>{const s=state();s.round=6;R.resolve(s);assert(s.finished);assert.equal(s.deck.length,1);});
