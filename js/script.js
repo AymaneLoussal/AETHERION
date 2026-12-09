@@ -209,7 +209,20 @@ const cardsData = [
   const same = (a,b) => String(a)===String(b);
   const canonical = c => cardsData.find(x=>same(x.id,c.id));
   const picture = c => '<img src="'+esc(c.image)+'" alt="'+esc(c.name)+'" loading="lazy" onerror="this.onerror=null;this.src=\'image/monster-card.jpeg\'">';
-  const card = (c,actions='') => '<article class="game-card rarity-'+esc(c.type||'Common')+'">'+picture(c)+'<div class="card-body"><small>'+esc(c.type)+' · '+esc(c.power)+'</small><h3>'+esc(c.name)+'</h3><div class="stats"><span>ATK <b>'+esc(c.ATK)+'</b></span><span>DEF <b>'+esc(c.DEF)+'</b></span></div>'+actions+'</div></article>';
+  const rarityCost=c=>({Common:1,Rare:2,Epic:3,Legendary:4,Mythic:5}[c.type]||1);
+  const card = (c,actions='') => '<article class="game-card rarity-'+esc(c.type||'Common')+'"><button type="button" class="card-art" data-action="preview" data-id="'+esc(c.id)+'" aria-label="Inspect '+esc(c.name)+'">'+picture(c)+'<span class="card-energy" title="Energy cost">✦ '+rarityCost(c)+'</span><span class="inspect-label">Inspect champion ↗</span></button><div class="card-body"><small class="rarity-name">'+esc(c.type)+' · '+esc(c.power)+'</small><h3>'+esc(c.name)+'</h3><div class="stats"><span>⚔ ATK <b>'+esc(c.ATK)+'</b></span><span>◈ DEF <b>'+esc(c.DEF)+'</b></span></div>'+actions+'</div></article>';
+  let previewId=null;
+  function paintPreview(){
+    if(previewId===null)return;
+    const c=cardsData.find(x=>same(x.id,previewId)),target=$('preview-content');if(!c||!target)return;
+    const fav=read('userFavouriteCards').some(x=>same(x.id,c.id)),cart=read('usercards').some(x=>same(x.id,c.id)),owned=read('myDeck').find(x=>same(x.id,c.id));
+    target.innerHTML='<div class="preview-layout rarity-'+esc(c.type)+'"><div class="preview-art">'+picture(c)+'</div><div class="preview-info"><p class="eyebrow rarity-name">'+esc(c.type)+' · '+esc(c.power)+'</p><h2 id="preview-title">'+esc(c.name)+'</h2><div class="preview-stats"><div><small>ATTACK</small><strong>'+c.ATK+'</strong></div><div><small>DEFENSE</small><strong>'+c.DEF+'</strong></div><div><small>ENERGY</small><strong>'+rarityCost(c)+'</strong></div></div><p>'+c.price+' simulated credits · '+(c.quantity?'Available':'Sold out')+'</p><p>Owned: '+(owned?Number(owned.quantity)||1:0)+'</p><div class="actions"><button class="primary" type="button" data-action="cart" data-id="'+c.id+'" '+(!c.quantity||cart?'disabled':'')+'>'+(cart?'✓ In cart':c.quantity?'Add to cart':'Sold out')+'</button><button class="market-save" type="button" data-action="'+(fav?'unfavorite':'favorite')+'" data-id="'+c.id+'" aria-pressed="'+fav+'">'+(fav?'♥ Favourited':'♡ Favourite')+'</button></div></div></div>';
+  }
+  function openPreview(id){previewId=id;paintPreview();const dialog=$('champion-preview');if(dialog&&!dialog.open)dialog.showModal();}
+  $('champion-preview')?.addEventListener('close',()=>{previewId=null;});
+  const navToggle=document.querySelector('.nav-toggle');
+  navToggle?.addEventListener('click',()=>{const open=navToggle.getAttribute('aria-expanded')!=='true';navToggle.setAttribute('aria-expanded',String(open));$('main-nav').classList.toggle('is-open',open);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&navToggle?.getAttribute('aria-expanded')==='true'){navToggle.setAttribute('aria-expanded','false');$('main-nav').classList.remove('is-open');navToggle.focus();}});
   const btn = (action,id,label) => '<button type="button" data-action="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
   function notice(message){ const el=$('notice'); if(el) { el.textContent=message; clearTimeout(notice.timer); notice.timer=setTimeout(()=>{el.textContent='';},4500); } }
   function owned(){ return read('myDeck').reduce((n,c)=>n+Math.max(0,Math.floor(Number(c.quantity)||1)),0); }
@@ -218,6 +231,14 @@ const cardsData = [
     const market=$('market-grid'), deck=$('deck-grid'), fav=$('favorite-grid'), cart=$('cart-list');
     if($('cart-count'))$('cart-count').textContent=read('usercards').length;
     if($('owned-count'))$('owned-count').textContent=owned();
+    const favourites=read('userFavouriteCards').filter(canonical),collection=read('myDeck').filter(canonical);
+    document.querySelectorAll('.fav-count').forEach(el=>el.textContent=favourites.length);
+    if($('favorite-total'))$('favorite-total').textContent=favourites.length;
+    if($('vault-owned'))$('vault-owned').textContent=owned();
+    if($('vault-unique'))$('vault-unique').textContent=new Set(collection.map(x=>String(x.id))).size+' / '+cardsData.length;
+    if($('vault-rarity'))$('vault-rarity').textContent=['Mythic','Legendary','Epic','Rare','Common'].find(t=>collection.some(c=>canonical(c).type===t))||'—';
+    if($('featured-grid'))$('featured-grid').innerHTML=cardsData.filter(c=>c.type==='Mythic'&&c.quantity>0).slice(0,4).map(c=>card(c,'<div class="actions"><button class="market-buy" data-action="preview" data-id="'+c.id+'">Inspect champion ↗</button></div>')).join('');
+    paintPreview();
     if(market){
       const term=$('search').value.trim().toLowerCase(),type=$('category').value,sort=$('sort-cards').value;
       const list=cardsData.filter(c=>(type==='all'||c.type===type)&&[c.name,c.power,c.type].some(s=>s.toLowerCase().includes(term)));
@@ -227,12 +248,12 @@ const cardsData = [
       market.innerHTML=list.map(c=>{
         const added=inCart.some(x=>same(x.id,c.id)),favorite=saved.some(x=>same(x.id,c.id));
         const cartButton=c.quantity?'<button type="button" class="market-buy" data-action="cart" data-id="'+c.id+'" '+(added?'disabled':'')+'>'+(added?'✓ In cart':'Add to cart')+'</button>':'<button type="button" class="market-buy" disabled>Sold out</button>';
-        const saveButton='<button type="button" class="market-save" data-action="'+(favorite?'unfavorite':'favorite')+'" data-id="'+c.id+'" aria-pressed="'+favorite+'" aria-label="'+(favorite?'Remove from saved':'Save')+' '+esc(c.name)+'">'+(favorite?'♥ Saved':'♡ Save')+'</button>';
+        const saveButton='<button type="button" class="market-save" data-action="'+(favorite?'unfavorite':'favorite')+'" data-id="'+c.id+'" aria-pressed="'+favorite+'" aria-label="'+(favorite?'Remove from saved':'Save')+' '+esc(c.name)+'">'+(favorite?'♥ Favourited':'♡ Favourite')+'</button>';
         return card(c,'<div class="market-price"><strong>'+c.price+' <small>credits</small></strong><span class="stock '+(c.quantity?'available':'sold-out')+'">'+(c.quantity?'Available':'Sold out')+'</span></div><div class="actions">'+cartButton+saveButton+'</div>');
       }).join('')||'<div class="market-empty"><h2>No champions found</h2><p>Try a different name, power or rarity.</p></div>';
     }
-    if(deck)deck.innerHTML=read('myDeck').filter(canonical).map(c=>card({...canonical(c),quantity:c.quantity},'<p>Owned: '+esc(c.quantity||1)+'</p>')).join('')||'<p>Your collection is empty. <a href="market.html">Explore the market</a>.</p>';
-    if(fav)fav.innerHTML=read('userFavouriteCards').filter(canonical).map(c=>card(canonical(c),'<div class="actions">'+btn('cart',c.id,'Add to cart')+btn('unfavorite',c.id,'Remove')+'</div>')).join('')||'<p>No saved cards yet.</p>';
+    if(deck)deck.innerHTML=read('myDeck').filter(canonical).map(c=>card({...canonical(c),quantity:c.quantity},'<p>Owned: '+esc(c.quantity||1)+'</p>')).join('')||'<div class="market-empty"><span class="empty-sigil">◇</span><h2>Your vault awaits.</h2><p>Collect your first champion to start building a deck.</p><a class="primary" href="market.html">Explore the market ↗</a></div>';
+    if(fav)fav.innerHTML=read('userFavouriteCards').filter(canonical).map(c=>card(canonical(c),'<div class="actions">'+btn('cart',c.id,'Add to cart')+btn('unfavorite',c.id,'Remove')+'</div>')).join('')||'<div class="market-empty"><span class="empty-sigil">♡</span><h2>No favourites yet.</h2><p>Save champions from the market to build your wish list.</p><a class="primary" href="market.html">Discover champions ↗</a></div>';
     if(cart){const list=read('usercards').filter(canonical); cart.innerHTML=list.map(c=>{const x=canonical(c);return '<div class="cart-row"><strong>'+esc(x.name)+'</strong><span>'+x.price+' credits</span><input aria-label="Quantity for '+esc(x.name)+'" type="number" min="1" max="'+x.quantity+'" value="1" id="qty-'+x.id+'">'+btn('buy',x.id,'Collect')+btn('remove',x.id,'Remove')+'</div>';}).join('')||'<p>Your cart is empty.</p>'; if(list.length)cart.insertAdjacentHTML('beforeend','<div class="cart-summary"><strong id="cart-total"></strong><button class="primary" data-action="buy-all">Collect all</button></div>'); updateTotal();}
   }
   function cartSelection(ids){
@@ -250,7 +271,7 @@ const cardsData = [
   }
   function buy(id){collect([id]);}
   $('cart-list')?.addEventListener('input',updateTotal);
-  document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset; if(action==='cart')add('usercards',id);if(action==='favorite')add('userFavouriteCards',id);if(action==='unfavorite'||action==='remove'){const key=action==='remove'?'usercards':'userFavouriteCards';write(key,read(key).filter(x=>!same(x.id,id)));render();}if(action==='buy')buy(id);if(action==='buy-all')collect();if(action==='toggle-cart'){const d=$('cart-panel');if(d.open)d.close();else d.showModal();}if(action==='close-cart')$('cart-panel').close();});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset; if(action==='cart')add('usercards',id);if(action==='favorite')add('userFavouriteCards',id);if(action==='unfavorite'||action==='remove'){const key=action==='remove'?'usercards':'userFavouriteCards';write(key,read(key).filter(x=>!same(x.id,id)));render();}if(action==='preview')openPreview(id);if(action==='close-preview')$('champion-preview').close();if(action==='buy')buy(id);if(action==='buy-all')collect();if(action==='toggle-cart'){const d=$('cart-panel');if(d.open)d.close();else d.showModal();}if(action==='close-cart')$('cart-panel').close();});
   $('search')?.addEventListener('input',render);$('category')?.addEventListener('change',render);$('sort-cards')?.addEventListener('change',render);
   render();
   if(document.body.dataset.page==='play') initBattle();
