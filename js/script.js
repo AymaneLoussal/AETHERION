@@ -199,251 +199,53 @@ const cardsData = [
   }
 ];
 
-document.addEventListener("DOMContentLoaded", () => {
 
-let cardContainer = document.getElementById("card-container");
-let cardCategory = document.getElementById('category');
-
-let header = document.querySelector("header");
-let footer = document.querySelector("footer");
-
-  console.log("i'm going to add header content");
-  header.innerHTML += `
-  <nav id="nav-menu" class="hidden md:block absolute md:static top-16 right-4 md:right-auto bg-black md:bg-transparent bg-opacity-90 md:bg-opacity-0 border md:border-none border-yellow-400 md:border-0 rounded-lg md:rounded-none p-4 md:p-0 z-50 font-[irish]">
-    <ul class="flex flex-col md:flex-row md:space-x-8 text-yellow-200 font-[irish]">
-      <li><a href="./index.html" class="hover:text-indigo-400 block py-1">Home</a></li>
-      <li><a href="./guide.html" class="hover:text-indigo-400 block py-1">Guide</a></li>
-      <li><a href="./favourite.html" class="hover:text-indigo-400 block py-1">Favourite</a></li>
-      <li><a href="./market.html" class="hover:text-indigo-400 block py-1">Market</a></li>
-      <li><a href="./myDeck.html" class="hover:text-indigo-400 block py-1">My Deck</a></li>
-      <li><a href="./play.html" class="hover:text-indigo-400 block py-1">Play</a></li>
-      <li><a id="card-button" class="hover:text-indigo-400 block py-1 cursor-pointer">Card</a></li>
-    </ul>
-  </nav>`;
-
-  footer.innerHTML += `
-    <div class="flex justify-between mb-14 mt-12 gap-[400px]">
-      <div class="ml-8">
-        <h2 class="text-yellow-400 font-bold text-2xl tracking-wide mb-8 font-[Irish]">AETHERION</h2>
-        <p class="text-white font-bold mb-2 font-[Irish]">
-          Welcome to the Aetherion world — take your card, trade, and play to win.<br>
-          It's your time to show the world your talent.
-        </p>
-      </div>
-
-      <nav class="space-x-8 text-yellow-200 mr-16 pt-4 hidden md:block">
-        <ul class="flex flex-wrap justify-between gap-10">
-          <li><a href="./index.html" class="hover:text-indigo-400 font-[Irish]">Home</a></li>
-          <li><a href="./guide.html" class="hover:text-indigo-400 font-[Irish]">Guide</a></li>
-          <li><a href="./market.html" class="hover:text-indigo-400 font-[Irish]">Market</a></li>
-          <li><a href="./myDeck" class="hover:text-indigo-400 font-[Irish]">My Deck</a></li>
-          <li><a href="favourite.html" class="hover:text-indigo-400 font-[Irish]">Favourite</a></li>
-          <li><a href="#" class="hover:text-indigo-400 font-[Irish]">Card</a></li>
-          <li><a href="#" class="hover:text-indigo-400 font-[Irish]">Contact us</a></li>
-          <li><a href="#" class="hover:text-indigo-400 font-[Irish]">FAQ</a></li>
-          <li><a href="#" class="hover:text-indigo-400 font-[Irish]">About us</a></li>
-        </ul>
-      </nav>
-    </div>  
-  `;
-
-  
-  const burger = document.getElementById('burger-menu');
-  const navMenu = document.getElementById('nav-menu');
-console.log("1");
- 
-  burger.addEventListener('click', () => {
-    navMenu.classList.toggle('hidden');
-  });
-console.log("2")
-  
-  const navLinks = navMenu.querySelectorAll('a');
-  navLinks.forEach(link => {
-    link.addEventListener('click', () => {
-      if (!navMenu.classList.contains('hidden')) {
-        navMenu.classList.add('hidden');
-      }
-    });
-  });
-
-console.log("before burger")
-
-
-  console.log("i'm before render");
-
-
-function renderCard(data, isFiltred = false) {
-  if (isFiltred) cardContainer.innerHTML = '';
-
-  for (let i = 0; i < data.length; i++) {
-    cardContainer.innerHTML += `
-      <div class="bg-orange-900 bg-opacity-80 rounded-xl shadow-lg flex flex-col items-center p-3 w-64 text-white transform hover:scale-105 transition-transform duration-300">
-        <img src=${data[i].image} alt="Card-image" class="w-full h-[350px] object-cover rounded-md mb-3" />
-        <div class="bg-orange-300 w-full rounded-md mb-4 p-2 text-center text-black ">
-          <h2 class="font-bold text-lg">${data[i].name}</h2>
-          <p class="text-sm font-semibold">Power: <span class="text-red-700">${data[i].power}</span></p>
-          <div class="flex justify-between text-sm mt-1">
-            <span>ATK: <strong>${data[i].ATK}</strong></span>
-            <span>DEF: <strong>${data[i].DEF}</strong></span>
-          </div>
-        </div>
-        <div class="flex gap-3">
-          <button value="${data[i].id}" class="panier-button bg-green-500 hover:bg-green-600 text-white text-sm px-4 py-1 rounded-full transition">Add to Panier</button>
-          <button value="${data[i].id}" class="favourite-button bg-pink-500 hover:bg-pink-600 text-white text-sm px-4 py-1 rounded-full transition">Add to Favourite</button>
-        </div>
-      </div>`;
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const read = key => { try { const v=JSON.parse(localStorage.getItem(key)); return Array.isArray(v)?v.filter(c=>c && typeof c==='object'):[]; } catch { return []; } };
+  const write = (key,value) => { try { localStorage.setItem(key,JSON.stringify(value)); return true; } catch { notice('Storage unavailable. Changes could not be saved.'); return false; } };
+  const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const same = (a,b) => String(a)===String(b);
+  const canonical = c => cardsData.find(x=>same(x.id,c.id));
+  const picture = c => '<img src="'+esc(c.image)+'" alt="'+esc(c.name)+'" loading="lazy" onerror="this.onerror=null;this.src=\'image/monster-card.jpeg\'">';
+  const card = (c,actions='') => '<article class="game-card rarity-'+esc(c.type||'Common')+'">'+picture(c)+'<div class="card-body"><small>'+esc(c.type)+' · '+esc(c.power)+'</small><h3>'+esc(c.name)+'</h3><div class="stats"><span>ATK <b>'+esc(c.ATK)+'</b></span><span>DEF <b>'+esc(c.DEF)+'</b></span></div>'+actions+'</div></article>';
+  const btn = (action,id,label) => '<button type="button" data-action="'+action+'" data-id="'+esc(id)+'">'+label+'</button>';
+  function notice(message){ const el=$('notice'); if(el) { el.textContent=message; clearTimeout(notice.timer); notice.timer=setTimeout(()=>{el.textContent='';},4500); } }
+  function owned(){ return read('myDeck').reduce((n,c)=>n+Math.max(0,Math.floor(Number(c.quantity)||1)),0); }
+  function add(key,id){ const c=cardsData.find(x=>same(x.id,id)); if(!c)return; const list=read(key); if(list.some(x=>same(x.id,id)))return notice('Already added.'); if(key==='usercards' && c.quantity<=0)return notice('Out of stock.'); if(write(key,[...list,c]))notice(c.name+' added.'); render(); }
+  function render(){
+    const market=$('market-grid'), deck=$('deck-grid'), fav=$('favorite-grid'), cart=$('cart-list');
+    if($('cart-count'))$('cart-count').textContent=read('usercards').length;
+    if($('owned-count'))$('owned-count').textContent=owned();
+    if(market){const term=$('search').value.trim().toLowerCase(), type=$('category').value; const list=cardsData.filter(c=>(type==='all'||c.type===type)&&[c.name,c.power,c.type].some(s=>s.toLowerCase().includes(term))); market.innerHTML=list.map(c=>card(c,'<p class="price">'+c.price+' credits · '+(c.quantity?'Available':'Sold out')+'</p><div class="actions">'+(c.quantity?btn('cart',c.id,'Add to cart'):'')+btn('favorite',c.id,'Save')+'</div>')).join('')||'<p>No matching cards.</p>';}
+    if(deck)deck.innerHTML=read('myDeck').filter(canonical).map(c=>card({...canonical(c),quantity:c.quantity},'<p>Owned: '+esc(c.quantity||1)+'</p>')).join('')||'<p>Your collection is empty. <a href="market.html">Explore the market</a>.</p>';
+    if(fav)fav.innerHTML=read('userFavouriteCards').filter(canonical).map(c=>card(canonical(c),'<div class="actions">'+btn('cart',c.id,'Add to cart')+btn('unfavorite',c.id,'Remove')+'</div>')).join('')||'<p>No saved cards yet.</p>';
+    if(cart){const list=read('usercards').filter(canonical); cart.innerHTML=list.map(c=>{const x=canonical(c);return '<div class="cart-row"><strong>'+esc(x.name)+'</strong><span>'+x.price+' credits</span><input aria-label="Quantity for '+esc(x.name)+'" type="number" min="1" max="'+x.quantity+'" value="1" id="qty-'+x.id+'">'+btn('buy',x.id,'Collect')+btn('remove',x.id,'Remove')+'</div>';}).join('')||'<p>Your cart is empty.</p>';}
   }
-
-  setupButtons();
-}
-
-console.log("before filter")
-
-function filterCard(cardType) {
-  return cardsData.filter(c => c.type == cardType);
-}
-
-cardCategory.addEventListener('change', () => {
-  if (cardCategory.value == "all") return renderCard(cardsData, true);
-  renderCard(filterCard(cardCategory.value), true);
-});
-
-renderCard(cardsData);
-
-console.log("before setup")
-
-function setupButtons() {
-  let payButton = document.querySelectorAll('.panier-button');
-  let favouriteButton = document.querySelectorAll('.favourite-button');
-
-  payButton.forEach(button => {
-    button.addEventListener('click', () => {
-      let userCards = JSON.parse(localStorage.getItem("usercards")) || [];
-      const card = cardsData.find(c => c.id == button.value);
-      if (!card) return;
-      if (card.quantity <= 0) return alert("Out of stock!");
-      if (userCards.some(c => c.id == card.id)) return alert("Already in panier.");
-      alert(`"${card.name}" added to panier.`);
-      userCards.push(card);
-      localStorage.setItem("usercards", JSON.stringify(userCards));
-    });
-  });
-
-  favouriteButton.forEach(button => {
-    button.addEventListener('click', () => {
-      let userFavouriteCards = JSON.parse(localStorage.getItem("userFavouriteCards")) || [];
-      const card = cardsData.find(c => c.id == button.value);
-      if (!card) return;
-      if (userFavouriteCards.some(c => c.id == card.id)) return alert("Already in favourite.");
-      alert(`"${card.name}" added to favourite.`);
-      userFavouriteCards.push(card);
-      localStorage.setItem("userFavouriteCards", JSON.stringify(userFavouriteCards));
-    });
-  });
-}
-console.log("before the panier")
-
-const popup = document.getElementById('panier-popup');
-const panierButton = document.getElementById('card-button');
-
-panierButton.addEventListener('click', () => {
-  console.log("click")
-  popup.classList.toggle('hidden');
-  renderMyCard();
-});
-
-
-function renderMyCard() {
-  const myCard = JSON.parse(localStorage.getItem('usercards')) || [];
-  popup.innerHTML = `
-    <h2 class="text-xl font-bold mb-4">Panier</h2>
-    ${myCard.length == 0 ? "<p>No cards in panier.</p>" : ""}
-    ${myCard.map(c => `
-      <div class="card-item flex justify-between items-center mb-2">
-        <span>${c.name} (Price: ${c.price}$)</span>
-        <input type="number" id="quantity-${c.id}" min="1" max="${c.quantity}" value="1" class="w-16 text-black" />
-        <button data-id="${c.id}" class="sell-btn bg-green-600 text-white px-2 py-1 rounded">Sell</button>
-        <button data-id="${c.id}" class="remove-btn bg-red-600 text-white px-2 py-1 rounded">Remove</button>
-      </div>`).join('')}
-    <div class="mt-4">
-      <button id="sell-all-btn" class="bg-blue-600 text-white px-4 py-2 rounded mr-2">Sell All</button>
-      <button id="remove-all-btn" class="bg-red-600 text-white px-4 py-2 rounded">Remove All</button>
-    </div>`;
-  
-  attachCartButtons();
-}
-
-function attachCartButtons() {
-  const myCard = JSON.parse(localStorage.getItem('usercards')) || [];
-
-  document.querySelectorAll('.remove-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = parseInt(btn.dataset.id);
-      const newCards = myCard.filter(card => card.id !== id);
-      localStorage.setItem('usercards', JSON.stringify(newCards));
-      renderMyCard();
-    });
-  });
-
-  document.querySelectorAll('.sell-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = parseInt(btn.dataset.id);
-      const card = myCard.find(c => c.id === id);
-      const qty = parseInt(document.getElementById(`quantity-${id}`).value);
-
-      if (qty > 0 && qty <= card.quantity) {
-        alert(`You sold ${qty} of "${card.name}" for ${qty * card.price}$`);
-
-        let myDeck = JSON.parse(localStorage.getItem("myDeck")) || [];
-        const existing = myDeck.find(c => c.id === card.id);
-        if (existing) {
-          existing.quantity += qty;
-        } else {
-          myDeck.push({ ...card, quantity: qty });
-        }
-        localStorage.setItem("myDeck", JSON.stringify(myDeck));
-
-        const updated = myCard.filter(c => c.id !== id);
-        localStorage.setItem('usercards', JSON.stringify(updated));
-        renderMyCard();
-      } else {
-        alert('Invalid quantity.');
-      }
-    });
-  });
-
-  const sellAll = document.getElementById('sell-all-btn');
-  if (sellAll) {
-    sellAll.addEventListener('click', () => {
-      let total = myCard.reduce((sum, c) => sum + c.price, 0);
-      alert(`You sold all cards for ${total}$`);
-
-      let myDeck = JSON.parse(localStorage.getItem("myDeck")) || [];
-      myCard.forEach(card => {
-        const existing = myDeck.find(c => c.id === card.id);
-        if (existing) {
-          existing.quantity += card.quantity;
-        } else {
-          myDeck.push({ ...card });
-        }
-      });
-      localStorage.setItem("myDeck", JSON.stringify(myDeck));
-
-      localStorage.removeItem('usercards');
-      renderMyCard();
-    });
+  function buy(id){const c=cardsData.find(x=>same(x.id,id)), list=read('usercards'); if(!c||!list.some(x=>same(x.id,id)))return; const qty=Number($('qty-'+id)?.value); if(!Number.isInteger(qty)||qty<1||qty>c.quantity)return notice('Enter a valid quantity.'); const deck=read('myDeck'); const existing=deck.find(x=>same(x.id,id)); if(existing)existing.quantity=(Number(existing.quantity)||1)+qty; else deck.push({...c,quantity:qty}); if(write('myDeck',deck)){write('usercards',list.filter(x=>!same(x.id,id)));notice('Collected '+qty+' × '+c.name+' for '+qty*c.price+' credits (simulated).');render();}}
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,id}=b.dataset; if(action==='cart')add('usercards',id);if(action==='favorite')add('userFavouriteCards',id);if(action==='unfavorite'||action==='remove'){const key=action==='remove'?'usercards':'userFavouriteCards';write(key,read(key).filter(x=>!same(x.id,id)));render();}if(action==='buy')buy(id);if(action==='toggle-cart'){const d=$('cart-panel');if(d.open)d.close();else d.showModal();}if(action==='close-cart')$('cart-panel').close();});
+  $('search')?.addEventListener('input',render);$('category')?.addEventListener('change',render);
+  render();
+  if(document.body.dataset.page==='play') initBattle();
+  function initBattle(){
+    const limit=5, stateKey='aetherion.match.v2';
+    const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
+    const starter=cardsData.filter(c=>c.type==='Common'||c.type==='Rare');
+    let s=null, selected=null, mode='attack';
+    function start(){const collection=read('myDeck').flatMap(c=>{const x=canonical(c);return x?Array.from({length:Math.min(5,Math.max(1,Math.floor(Number(c.quantity)||1)))},()=>x):[];});const pool=collection.length>=limit?collection:starter;const hand=shuffle(pool).slice(0,limit);const eligible=cardsData.filter(c=>c.quantity>0&&c.ATK<=Math.max(...hand.map(x=>x.ATK)));const enemy=shuffle(eligible.length>=limit?eligible:Array.from({length:limit},(_,i)=>eligible[i%eligible.length]||starter[i])).slice(0,limit);s={hand,enemy,player:Array(limit).fill(null),opponent:Array(limit).fill(null),score:[0,0],round:0,placed:false,finished:false,log:collection.length>=limit?'Battle started with your collection.':'Practice battle with a loaned starter deck.'};selected=null;persist();paint();}
+    function persist(){try{localStorage.setItem(stateKey,JSON.stringify(s));}catch{notice('Match cannot be saved on this device.');}}
+    try{const saved=JSON.parse(localStorage.getItem(stateKey));if(saved&&Array.isArray(saved.hand)&&Array.isArray(saved.enemy)&&saved.player?.length===limit&&saved.opponent?.length===limit&&saved.score?.length===2&&Number.isInteger(saved.round)&&saved.round>=0&&saved.round<=limit)s=saved;}catch{}
+    function compact(c){return c?'<span class="mini-art">'+picture(c)+'</span><strong>'+esc(c.name)+'</strong><small>'+esc(c.mode||c.type)+' · ATK '+esc(c.ATK)+' / DEF '+esc(c.DEF)+'</small>':'<span class="empty-slot">Empty lane</span>';}
+    function paint(){ $('round').textContent=s.finished?'Match complete':'Round '+Math.min(limit,s.round+1)+' / '+limit;$('score').textContent=s.score[0]+' : '+s.score[1];$('battle-log').textContent=s.log;$('hand').innerHTML=s.hand.map((c,i)=>'<button class="mini-card '+(selected===i?'selected':'')+'" data-hand="'+i+'" draggable="'+(!s.placed&&!s.finished)+'" '+(s.placed||s.finished?'disabled':'')+'>'+compact(c)+'</button>').join('')||'<p>Hand empty</p>';$('opponent').innerHTML=s.opponent.map(c=>'<div class="lane">'+compact(c)+'</div>').join('');$('player').innerHTML=s.player.map((c,i)=>'<button class="lane" data-lane="'+i+'" '+(s.placed||s.finished||c?'disabled':'')+' aria-label="Deploy to lane '+(i+1)+'">'+compact(c)+'</button>').join('');$('end-turn').disabled=s.finished||!s.placed;$('attack').setAttribute('aria-pressed',String(mode==='attack'));$('defense').setAttribute('aria-pressed',String(mode==='defense'));}
+    function place(i){if(s.finished||s.placed||selected===null||!s.hand[selected]||s.player[i]||i<0||i>=limit)return;s.player[i]={...s.hand.splice(selected,1)[0],mode};selected=null;s.placed=true;s.log='Card deployed. End your turn to resolve combat.';persist();paint();}
+    function end(){if(s.finished||!s.placed)return;const c=s.enemy.shift();if(c){const free=s.opponent.map((x,i)=>x?null:i).filter(i=>i!==null);const contested=free.filter(i=>s.player[i]);const lane=contested[0]??free[0];if(lane!==undefined)s.opponent[lane]={...c,mode:c.ATK>=c.DEF?'attack':'defense'};}const log=[];for(let i=0;i<limit;i++){const p=s.player[i],o=s.opponent[i];if(!p||!o)continue;const a=Number(p[p.mode==='defense'?'DEF':'ATK']),b=Number(o[o.mode==='defense'?'DEF':'ATK']);if(a>b){s.score[0]++;s.opponent[i]=null;log.push(p.name+' wins lane '+(i+1));}else if(a<b){s.score[1]++;s.player[i]=null;log.push(o.name+' wins lane '+(i+1));}else{s.player[i]=s.opponent[i]=null;log.push('Lane '+(i+1)+' draws');}}s.round++;s.placed=false;s.finished=s.round>=limit||s.hand.length===0||s.player.every(Boolean);s.log=s.finished?(s.score[0]>s.score[1]?'Victory!':s.score[0]<s.score[1]?'Defeat.':'Draw.')+' '+log.join(' · '):log.join(' · ')||'No opposing cards in the same lane.';persist();paint();}
+    $('hand').addEventListener('click',e=>{const b=e.target.closest('[data-hand]');if(b&&!s.placed&&!s.finished){selected=Number(b.dataset.hand);paint();}});
+    $('hand').addEventListener('dragstart',e=>{const b=e.target.closest('[data-hand]');if(b&&!s.placed&&!s.finished){selected=Number(b.dataset.hand);e.dataTransfer.setData('text/plain',String(selected));}});
+    $('player').addEventListener('click',e=>{const b=e.target.closest('[data-lane]');if(b)place(Number(b.dataset.lane));});
+    $('player').addEventListener('dragover',e=>{if(e.target.closest('[data-lane]'))e.preventDefault();});
+    $('player').addEventListener('drop',e=>{const b=e.target.closest('[data-lane]');if(b){e.preventDefault();place(Number(b.dataset.lane));}});
+    $('attack').addEventListener('click',()=>{mode='attack';paint();});$('defense').addEventListener('click',()=>{mode='defense';paint();});$('end-turn').addEventListener('click',end);$('new-match').addEventListener('click',()=>{if(s.finished||confirm('Start a new match? Current battle progress will be lost.'))start();});
+    if(s)paint();else start();
   }
-
-  const removeAll = document.getElementById('remove-all-btn');
-  if (removeAll) {
-    removeAll.addEventListener('click', () => {
-      if (confirm('Are you sure you want to remove all cards?')) {
-        localStorage.removeItem('usercards');
-        renderMyCard();
-      }
-    });
-  }
-}
-
-
-});
+})();
