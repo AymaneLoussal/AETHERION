@@ -243,73 +243,70 @@ const cardsData = [
   render();
   if(document.body.dataset.page==='play') initBattle();
   function initBattle(){
-    const limit=5, stateKey='aetherion.match.v3';
-    const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
+    const R=window.AetherionRules,limit=5,stateKey='aetherion.match.v4',maxRounds=7;
+    const {cost,power,shuffle}=R,maxEnergy=R.energy;
     const starter=cardsData.filter(c=>c.type==='Common'||c.type==='Rare');
-    const cost=c=>({Common:1,Rare:2,Epic:3,Legendary:4,Mythic:5}[c.type]||1);
-    const power=(c,mode)=>Math.round((mode==='defense'?c.DEF*1.65:c.ATK)/100);
-    const maxEnergy=round=>Math.min(5,2+round);
-    let s=null,selected=null,mode='attack',busy=false, timer=null;
+    let s=null,selected=null,mode='attack',busy=false,timer=null;
     const empty=()=>Array(limit).fill(null);
     function start(){
       clearTimeout(timer);busy=false;selected=null;mode='attack';
-      const collection=read('myDeck').flatMap(c=>{const x=canonical(c);return x?Array.from({length:Math.min(10,Math.max(1,Math.floor(Number(c.quantity)||1)))},()=>x):[];});
-      const practice=collection.length<5;const pool=practice?starter:collection;
-      const hand=shuffle(pool).slice(0,10);
-      const average=hand.reduce((n,c)=>n+cost(c),0)/hand.length;
+      const collection=read('myDeck').flatMap(c=>{const x=canonical(c);return x?Array.from({length:Math.min(3,Math.max(1,Math.floor(Number(c.quantity)||1)))},()=>x):[];});
+      const practice=collection.length<5;
+      const pool=practice?[...starter,...starter.filter(c=>c.type==='Rare')]:collection;
+      const player=R.setup(shuffle(pool).slice(0,12));
+      const average=pool.reduce((n,c)=>n+cost(c),0)/pool.length;
       const candidates=cardsData.filter(c=>c.quantity>0&&cost(c)<=Math.min(5,Math.ceil(average)+1));
-      const enemy=shuffle(candidates).slice(0,10);
-      s={hand,enemy,player:empty(),opponent:empty(),hp:[100,100],score:[0,0],round:0,energy:2,placed:false,finished:false,log:[practice?'Practice duel · loaned starter cards.':'Ranked-style duel · your collection is safe.'],last:[]};
+      const rival=R.setup(shuffle([...candidates,...candidates]).slice(0,12));
+      s={...player,enemy:rival.hand,enemyDeck:rival.deck,player:empty(),opponent:empty(),hp:[100,100],score:[0,0],round:0,maxRounds,energy:2,placed:false,finished:false,log:[practice?'Practice duel · loaned starter cards.':'Collection duel · your cards are safe.'],last:[],damage:[0,0]};
       persist();paint();
     }
     function persist(){try{localStorage.setItem(stateKey,JSON.stringify(s));}catch{notice('Match cannot be saved on this device.');}}
-    try{const v=JSON.parse(localStorage.getItem(stateKey));if(v&&Array.isArray(v.hand)&&Array.isArray(v.enemy)&&v.player?.length===limit&&v.opponent?.length===limit&&v.hp?.length===2&&v.score?.length===2&&Array.isArray(v.log)&&Number.isInteger(v.round)&&v.round>=0&&v.round<=limit&&Number.isFinite(v.energy))s=v;}catch{}
-    function compact(c){return c?'<span class="mini-art">'+picture(c)+'</span><strong>'+esc(c.name)+'</strong><small>'+esc(c.mode||c.type)+' · '+cost(c)+' energy</small><span class="mini-stats">⚔ '+power(c,'attack')+' · ◈ '+power(c,'defense')+'</span>':'<span class="empty-slot">Empty lane</span>';}
+    try{const v=JSON.parse(localStorage.getItem(stateKey));if(v&&['hand','deck','enemy','enemyDeck','log','last','damage'].every(k=>Array.isArray(v[k]))&&v.player?.length===limit&&v.opponent?.length===limit&&v.hp?.length===2&&v.score?.length===2&&v.maxRounds===maxRounds&&Number.isInteger(v.round)&&v.round>=0&&v.round<=maxRounds&&Number.isFinite(v.energy))s=v;}catch{}
+    function compact(c){return c?'<span class="mini-art">'+picture(c)+'</span><strong>'+esc(c.name)+'</strong><small>'+esc(c.mode||c.type)+'</small><span class="mini-stats">⚔ '+power(c,'attack')+' · ◈ '+power(c,'defense')+'</span><span class="cost-gem">'+cost(c)+'</span>':'<span class="empty-slot">Empty</span>';}
     function paint(){
-      $('round').textContent=s.finished?'Match complete':'Round '+Math.min(limit,s.round+1)+' / '+limit;
-      $('score').textContent=s.hp[0]+' : '+s.hp[1];$('hp-you').value=s.hp[0];$('hp-rival').value=s.hp[1];$('energy').textContent=s.energy+' / '+maxEnergy(s.round);
-      $('battle-log').textContent=s.log[0];$('battle-history').innerHTML=s.log.slice(1,7).map(x=>'<li>'+esc(x)+'</li>').join('');
-      $('hand').innerHTML=s.hand.map((c,i)=>'<button class="mini-card '+(selected===i?'selected':'')+'" data-hand="'+i+'" draggable="'+(!busy&&!s.placed&&!s.finished&&cost(c)<=s.energy)+'" '+(busy||s.placed||s.finished||cost(c)>s.energy?'disabled':'')+' aria-pressed="'+(selected===i)+'">'+compact(c)+'</button>').join('')||'<p>Hand empty</p>';
-      $('opponent').innerHTML=s.opponent.map((c,i)=>'<div class="lane '+(s.last?.includes(i)?'clash':'')+'">'+compact(c)+'</div>').join('');
-      $('player').innerHTML=s.player.map((c,i)=>'<button class="lane '+(s.last?.includes(i)?'clash':'')+' '+(!c&&selected!==null&&!busy&&!s.placed?'target':'')+'" data-lane="'+i+'" '+(busy||s.placed||s.finished||c?'disabled':'')+' aria-label="Deploy to lane '+(i+1)+'">'+compact(c)+'</button>').join('');
+      const previousScroll=$('hand').scrollLeft;
+      $('round').textContent=s.finished?'Match complete':'Round '+Math.min(maxRounds,s.round+1)+' / '+maxRounds;
+      $('score').textContent=s.hp[0]+' : '+s.hp[1];$('hp-you').value=s.hp[0];$('hp-rival').value=s.hp[1];
+      $('energy').textContent=s.energy+' / '+maxEnergy(s.round);$('energy-orbs').innerHTML=Array.from({length:maxEnergy(s.round)},(_,i)=>'<i class="'+(i<s.energy?'charged':'')+'"></i>').join('');
+      $('battle-log').textContent=s.log[0];$('battle-history').innerHTML=s.log.slice(1,9).map(x=>'<li>'+esc(x)+'</li>').join('');
+      $('deck-left').textContent=s.deck.length;$('rival-hand').textContent=s.enemy.length;
+      const current=s.hand[selected];
+      $('selection-hint').textContent=s.finished?'Start a new duel to play again.':busy?'The rival is making a move…':s.placed?'Champion deployed. Resolve turn or undo.':current?'Selected: '+current.name+' · '+mode+' · tap a glowing lane.':'Tap a card, choose a stance, then tap a lane.';
+      $('hand').innerHTML=s.hand.map((c,i)=>'<button class="mini-card rarity-'+esc(c.type)+' '+(selected===i?'selected':'')+'" data-hand="'+i+'" draggable="'+(!busy&&!s.placed&&!s.finished&&cost(c)<=s.energy)+'" '+(busy||s.placed||s.finished||cost(c)>s.energy?'disabled':'')+' aria-pressed="'+(selected===i)+'" aria-label="'+esc(c.name)+', '+cost(c)+' energy">'+compact(c)+'</button>').join('')||'<p>Hand empty</p>';
+      $('hand').scrollLeft=previousScroll;
+      const effect=i=>{const e=s.last.find(x=>x.lane===i);return e?'<span class="impact-text">'+(e.damage?'−'+e.damage:e.type==='guard'?'GUARD':'CLASH')+'</span>':'';};
+      $('opponent').innerHTML=s.opponent.map((c,i)=>'<div class="lane '+(s.last.some(x=>x.lane===i)?'clash':'')+'">'+compact(c)+effect(i)+'</div>').join('');
+      $('player').innerHTML=s.player.map((c,i)=>'<button class="lane '+(s.last.some(x=>x.lane===i)?'clash':'')+' '+(!busy&&R.canDeploy(s,selected,i)?'target':'')+'" data-lane="'+i+'" '+(busy||!R.canDeploy(s,selected,i)?'disabled':'')+' aria-label="Deploy to lane '+(i+1)+'">'+compact(c)+'</button>').join('');
       $('end-turn').disabled=busy||s.finished;$('end-turn').textContent=busy?'Resolving…':s.placed?'Resolve turn':'Pass turn';
-      $('attack').setAttribute('aria-pressed',String(mode==='attack'));$('defense').setAttribute('aria-pressed',String(mode==='defense'));
+      $('undo').disabled=busy||s.finished||!s.placed||!s.pending;$('attack').setAttribute('aria-pressed',String(mode==='attack'));$('defense').setAttribute('aria-pressed',String(mode==='defense'));
       $('attack').disabled=$('defense').disabled=busy||s.placed||s.finished;$('new-match').disabled=busy;
       $('arena-result').textContent=s.finished?(s.hp[0]>s.hp[1]?'VICTORY':s.hp[0]<s.hp[1]?'DEFEAT':'DRAW'):'';
       $('arena-result').classList.toggle('visible',s.finished);
     }
-    function addLog(message){s.log.unshift(message);s.log=s.log.slice(0,12);}
+    function addLog(message){s.log.unshift(message);s.log=s.log.slice(0,15);}
     function place(i){
-      const c=s.hand[selected];if(busy||s.finished||s.placed||selected===null||!c||cost(c)>s.energy||s.player[i]||i<0||i>=limit)return;
-      s.energy-=cost(c);s.player[i]={...s.hand.splice(selected,1)[0],mode};selected=null;s.placed=true;s.last=[];
-      addLog('Champion deployed. Resolve your turn when ready.');persist();paint();$('player').children[i].classList.add('summon');
+      if(busy||!R.deploy(s,selected,i,mode))return;
+      s.pending={lane:i,index:selected};selected=null;s.last=[];addLog('Champion deployed. Resolve your turn when ready.');persist();paint();$('player').children[i].classList.add('summon');
     }
+    function undo(){if(busy||!s.pending||!s.placed)return;const {lane,index}=s.pending,c=s.player[lane];if(!c)return;const {mode:stance,...card}=c;s.hand.splice(index,0,card);s.energy+=cost(card);s.player[lane]=null;s.placed=false;s.pending=null;selected=index;mode=stance;addLog('Deployment undone.');persist();paint();}
     function rivalMove(){
-      const free=s.opponent.map((c,i)=>c?null:i).filter(i=>i!==null), budget=maxEnergy(s.round);
-      const options=[];for(const i of free)for(let j=0;j<s.enemy.length;j++){const c=s.enemy[j];if(cost(c)>budget)continue;for(const stance of ['attack','defense']){const p=s.player[i],value=power(c,stance),op=p?power(p,p.mode):0;const utility=p?(value>op?25: value===op?8:-10)+Math.min(12,Math.abs(value-op)/5):stance==='attack'?value/6:1;options.push({i,j,stance,utility:utility-cost(c)*.5+Math.random()*3});}}
-      options.sort((a,b)=>b.utility-a.utility);const best=options[0];if(!best)return;
-      s.opponent[best.i]={...s.enemy.splice(best.j,1)[0],mode:best.stance};
+      const free=s.opponent.map((c,i)=>c?null:i).filter(i=>i!==null),budget=maxEnergy(s.round),options=[];
+      for(const i of free)for(let j=0;j<s.enemy.length;j++){const c=s.enemy[j];if(cost(c)>budget)continue;for(const stance of ['attack','defense']){const p=s.player[i],value=power(c,stance),op=p?power(p,p.mode):0;const utility=p?(value>op?25:value===op?8:-10)+Math.min(12,Math.abs(value-op)/5):stance==='attack'?value/6:1;options.push({i,j,stance,utility:utility-cost(c)*.5+Math.random()*3});}}
+      options.sort((a,b)=>b.utility-a.utility);const best=options[0];if(best)s.opponent[best.i]={...s.enemy.splice(best.j,1)[0],mode:best.stance};
     }
     function resolve(){
-      const logs=[];s.last=[];
-      for(let i=0;i<limit;i++){
-        const p=s.player[i],o=s.opponent[i];if(!p&&!o)continue;
-        if(p&&o){s.last.push(i);const a=power(p,p.mode),b=power(o,o.mode);
-          if(a===b){s.player[i]=s.opponent[i]=null;logs.push('Lane '+(i+1)+': clash tied.');}
-          else{const winner=a>b?p:o,side=a>b?0:1,damage=winner.mode==='attack'?Math.max(3,Math.ceil(Math.abs(a-b)/4)):0;s.hp[1-side]=Math.max(0,s.hp[1-side]-damage);s.score[side]++;if(side===0)s.opponent[i]=null;else s.player[i]=null;logs.push(winner.name+' wins lane '+(i+1)+(damage?' · '+damage+' damage':' · guarded'));}}
-        else{const c=p||o;if(c.mode==='attack'){const damage=Math.max(3,Math.ceil(power(c,'attack')/6));const target=p?1:0;s.hp[target]=Math.max(0,s.hp[target]-damage);logs.push(c.name+' strikes for '+damage);}}
-      }
-      s.round++;s.placed=false;s.energy=maxEnergy(s.round);s.finished=s.round>=limit||s.hp.some(h=>h===0);busy=false;selected=null;
-      for(const log of logs.reverse())addLog(log);
-      addLog(s.finished?(s.hp[0]>s.hp[1]?'Victory!':s.hp[0]<s.hp[1]?'Defeat.':'Draw.')+' Final health '+s.hp.join(' – '):'Round '+(s.round+1)+' · Energy restored.');persist();paint();
+      const result=R.resolve(s);s.last=result.events;s.damage=result.damage;s.pending=null;busy=false;selected=null;
+      for(const log of result.logs.reverse())addLog(log);
+      addLog(s.finished?(s.hp[0]>s.hp[1]?'Victory!':s.hp[0]<s.hp[1]?'Defeat.':'Draw.')+' Final health '+s.hp.join(' – '):'Round '+(s.round+1)+' · Energy restored · Draw up to one card.');persist();paint();
+      for(const [i,id] of ['hp-you','hp-rival'].entries())if(result.damage[i]){const el=$(id).parentElement;el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit');}
     }
-    function end(){if(busy||s.finished)return;busy=true;selected=null;s.last=[];rivalMove();addLog('Rival responds…');paint();$('arena').classList.add('resolving');timer=setTimeout(()=>{$('arena').classList.remove('resolving');resolve();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:650);}
-    $('hand').addEventListener('click',e=>{const b=e.target.closest('[data-hand]');if(b&&!b.disabled&&!busy){selected=Number(b.dataset.hand);paint();}});
+    function end(){if(busy||s.finished)return;busy=true;selected=null;s.last=[];rivalMove();addLog('Rival responds…');paint();$('arena').classList.add('resolving');timer=setTimeout(()=>{$('arena').classList.remove('resolving');resolve();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:700);}
+    $('hand').addEventListener('click',e=>{const b=e.target.closest('[data-hand]');if(b&&!b.disabled&&!busy){const i=Number(b.dataset.hand);selected=selected===i?null:i;paint();if(matchMedia('(max-width: 700px)').matches&&selected!==null)$('selection-hint').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}});
     $('hand').addEventListener('dragstart',e=>{const b=e.target.closest('[data-hand]');if(b&&!b.disabled&&!busy){selected=Number(b.dataset.hand);e.dataTransfer.setData('text/plain',String(selected));}else e.preventDefault();});
     $('player').addEventListener('click',e=>{const b=e.target.closest('[data-lane]');if(b)place(Number(b.dataset.lane));});
     $('player').addEventListener('dragover',e=>{if(e.target.closest('[data-lane]'))e.preventDefault();});
     $('player').addEventListener('drop',e=>{const b=e.target.closest('[data-lane]');if(b){e.preventDefault();place(Number(b.dataset.lane));}});
-    $('attack').addEventListener('click',()=>{mode='attack';paint();});$('defense').addEventListener('click',()=>{mode='defense';paint();});$('end-turn').addEventListener('click',end);
+    $('attack').addEventListener('click',()=>{mode='attack';paint();});$('defense').addEventListener('click',()=>{mode='defense';paint();});$('end-turn').addEventListener('click',end);$('undo').addEventListener('click',undo);
     $('new-match').addEventListener('click',()=>{if(!busy&&(s.finished||confirm('Start a new match? Current battle progress will be lost.')))start();});
     if(s)paint();else start();
   }
